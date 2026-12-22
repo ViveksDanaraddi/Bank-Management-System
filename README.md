@@ -1,4 +1,4 @@
-# Bank Management System
+# Bank
 
 This is the completed local practice copy of Bank-Management-Practice. The original Downloads folder and existing MySQL service are independent.
 
@@ -9,6 +9,12 @@ Double-click **Start-Bank.cmd** or open BankManagementPracticeApplication.java i
 Requirements are JDK 17 and MySQL Server 8.0. If MySQL is installed elsewhere, set MYSQL_HOME to its install directory. For a fresh source checkout, use Eclipse → File → Import → Existing Maven Projects. The included Maven wrapper downloads dependencies if missing. To rebuild the executable after changing source, run `mvnw.cmd -DskipTests package`.
 
 The default Windows launcher creates its own MySQL data directory in .bank-demo and uses a random local database port. Records persist there between launches. Keep this directory private and outside source control. Alternatively set BANK_DB_URL, BANK_DB_USER and BANK_DB_PASSWORD to use a **new empty** MySQL schema. Hibernate updates the schema. Do not point it at the original database. BANK_PORT overrides the HTTP port.
+
+## Workspace
+
+The overview shows the combined balance, customer and account counts, and seven or thirty days of deposits and withdrawals. Internal transfers are excluded from cash flow. Select a day for its statement. A visible tab checks for changes every five seconds, except while a dialog is open.
+
+Use Accounts to view statements, and Customers to add profiles or open accounts. Confirm the amount and account before posting a transaction. Each recorded entry has a printable receipt. Filter statements by customer or reference, date range, transaction type and account. CSV export includes every matching row. Dark mode is stored on this device.
 
 ## Walkthrough
 
