@@ -19,7 +19,7 @@ final class LocalDatabase {
         if (!Files.isRegularFile(Path.of(server))) {
             throw new IllegalStateException("Set MYSQL_HOME to MySQL Server 8.0 or configure BANK_DB_URL.");
         }
-        Path folder = Path.of(Boolean.getBoolean("bank.test") ? "target/check-db" : ".bank-demo").toAbsolutePath();
+        Path folder = Path.of(Boolean.getBoolean("bank.test") ? "target/check-db" : Boolean.getBoolean("bank.showcase") ? ".showcase" : ".bank-demo").toAbsolutePath();
         Files.createDirectories(folder);
         Path data = folder.resolve("data");
         String base = "--basedir=" + home;

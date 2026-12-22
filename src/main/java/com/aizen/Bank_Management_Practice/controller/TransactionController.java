@@ -1,6 +1,8 @@
 package com.aizen.Bank_Management_Practice.controller;
 
 import java.util.List;
+import java.security.Principal;
+import com.aizen.Bank_Management_Practice.service.PostingService;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 import com.aizen.Bank_Management_Practice.DTO.*;
@@ -10,7 +12,10 @@ import com.aizen.Bank_Management_Practice.service.TransactionService;
 public class TransactionController {
     private final TransactionService service;
 
-    public TransactionController(TransactionService service) {
+    private final PostingService posting;
+
+    public TransactionController(TransactionService service, PostingService posting) {
+        this.posting = posting;
         this.service = service;
     }
 
@@ -30,17 +35,20 @@ public class TransactionController {
     }
 
     @PostMapping("/account/{id}/deposit")
-    public TransactionResponse deposit(@PathVariable Long id, @Valid @RequestBody TransactionRequest request) {
-        return service.deposit(id, request.amount());
+    public TransactionResponse deposit(Principal user, @RequestHeader(value="Idempotency-Key",required=false) String key,
+            @PathVariable Long id, @Valid @RequestBody TransactionRequest request) {
+        return posting.post(key, user.getName(), "deposit", id, null, request.amount()).get(0);
     }
 
     @PostMapping("/account/{id}/withdraw")
-    public TransactionResponse withdraw(@PathVariable Long id, @Valid @RequestBody TransactionRequest request) {
-        return service.withdraw(id, request.amount());
+    public TransactionResponse withdraw(Principal user, @RequestHeader(value="Idempotency-Key",required=false) String key,
+            @PathVariable Long id, @Valid @RequestBody TransactionRequest request) {
+        return posting.post(key, user.getName(), "withdraw", id, null, request.amount()).get(0);
     }
 
     @PostMapping("/account/{id}/transfer")
-    public List<TransactionResponse> transfer(@PathVariable Long id, @Valid @RequestBody TransferRequest request) {
-        return service.transfer(id, request.toAccountId(), request.amount());
+    public List<TransactionResponse> transfer(Principal user, @RequestHeader(value="Idempotency-Key",required=false) String key,
+            @PathVariable Long id, @Valid @RequestBody TransferRequest request) {
+        return posting.post(key, user.getName(), "transfer", id, request.toAccountId(), request.amount());
     }
 }

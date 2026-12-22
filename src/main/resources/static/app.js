@@ -7,8 +7,12 @@ const account=n=>accounts.find(a=>a.id===Number(n));
 
 const options=(rows,caption)=>rows.map(r=>'<option value="'+r.id+'">'+esc(caption(r))+'</option>').join('');
 const caption=a=>a.accountNumber+' · '+owner(a)+' · '+money(a.balance);
-async function request(path,method='GET',data){
-  const r=await fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+let session;
+async function request(path,method='GET',data,key){
+  const headers={'Content-Type':'application/json','X-CSRF-TOKEN':session.csrf};
+  if(key)headers['Idempotency-Key']=key;
+  const r=await fetch(path,{method,headers,body:JSON.stringify(data)});
+  if(r.status===401||r.status===403){location.replace('/signin.html?expired');throw Error('Session ended.')}
   const value=r.headers.get('content-type')?.includes('json')?await r.json():await r.text();
   if(!r.ok)throw Error(value.errors?Object.entries(value.errors).map(([k,v])=>k+' '+v).join(', '):value.message||'Request failed ('+r.status+')');
   return value;
@@ -194,11 +198,26 @@ function edit(kind,n,values={}){
  }
 }
 modal.oncancel=e=>{if(posting)e.preventDefault()};
-document.onclick=e=>{
+document.onclick=async e=>{
  const b=e.target.closest('[data-do]');if(!b||posting)return;
  const kind=b.dataset.do,n=+b.dataset.id||null;
  if(nav.includes(kind))return view(kind);
  switch(kind){
+   case 'logout':
+     try{await request('/logout','POST');location.replace('/signin.html')}
+     catch{$('#notice').textContent='Sign out failed. Check your connection.'}
+     break;
+   case 'check':
+     try{
+       const report=await request('/reconciliation');
+       action='receipt';
+       show('Ledger reconciliation',pair('Checked',new Date(report.checkedAt).toLocaleString('en-IN'))+
+        pair('Accounts',report.accounts)+pair('Ledger entries',report.entries)+
+        pair('Balance mismatches',report.balanceErrors)+pair('Unmatched transfers',report.pairErrors)+
+        '<p class="hint">'+(report.balanceErrors||report.pairErrors?'Review discrepancies before posting.':'Account totals agree with the ledger. All transfer pairs match.')+'</p>',
+        btn('cancel','Close')+btn('print','Save report','','primary'));
+     }catch{$('#notice').textContent='Could not reconcile. Check the connection.'}
+     break;
    case 'theme':theme(!document.body.classList.contains('dark'));break;
    case 'return':goBack();break;
    case 'span':days=n;flow();break;
@@ -225,7 +244,7 @@ form.onsubmit=async e=>{
    const src=account(data.source),dst=account(data.toAccountId),amt=Number(data.amount);
    if(!src||(action==='transfer'&&!dst)){ $('#error').textContent='Account unavailable. Please refresh.';return }
    if(action!=='deposit'&&amt>src.balance){$('#error').textContent='Insufficient funds. Available '+money(src.balance);return}
-   pending=data;
+   pending={...data,key:crypto.randomUUID()};
    return show('Review '+action,'<div class="total">'+money(amt)+'</div>'+pair(action==='deposit'?'To':'From',owner(src)+' · '+src.accountNumber)+(dst?pair('To',owner(dst)+' · '+dst.accountNumber):'')+pair('Projected balance',money(src.balance+(action==='deposit'?amt:-amt)))+'<p class="hint">Confirm the account and amount before recording this '+action+'.</p>',btn('back','Edit')+submit('Confirm '+action));
  }
  if(cash){path='/account/'+pending.source+'/'+action;data={amount:pending.amount};if(action==='transfer')data.toAccountId=Number(pending.toAccountId)}
@@ -237,7 +256,7 @@ form.onsubmit=async e=>{
  }
  posting=true;const send=$('#buttons button[type=submit]');send.disabled=true;
  try{
-   const saved=await request(path,method,data);
+   const saved=await request(path,method,data,cash?pending.key:null);
    modal.close();await refresh(true);
    if(cash)receipt(Array.isArray(saved)?saved[0]:saved);
    else if(action==='customer'&&!id)show('Customer added',pair('Name',saved.name)+pair('Customer ID',saved.id),btn('cancel','Done')+btn('account','Open account',saved.id,'primary'));
@@ -249,6 +268,21 @@ form.onsubmit=async e=>{
  }finally{posting=false;send.disabled=false}
 };
 for(const key of ['search','filter','type','from','to'])$('#'+key).oninput=()=>{page=0;render()};
-refresh(true);
-setInterval(()=>{if(!document.hidden&&!modal.open&&!posting)refresh()},5000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!modal.open)refresh()});
+async function start(){
+  const r=await fetch('/session',{cache:'no-store'});
+  session=await r.json();
+  if(!session.user)return location.replace('/signin.html');
+  document.body.classList.toggle('readonly',session.user==='auditor');
+  $('#role').textContent=session.user==='auditor'?'Auditor · Read only':'Operator · Branch operations';
+  await refresh(true);
+  let lastAction=Date.now();
+  for(const event of ['pointerdown','keydown','scroll'])document.addEventListener(event,()=>lastAction=Date.now(),true);
+  setInterval(()=>{
+    if(Date.now()-lastAction>14*60*1000){
+      document.body.replaceChildren();
+      request('/logout','POST').catch(()=>{}).finally(()=>location.replace('/signin.html?expired'));
+    }else if(!document.hidden&&!modal.open&&!posting)refresh();
+  },10000);
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+start().catch(()=>$('#notice').textContent='Bank is unavailable. Restart the service and reload.');

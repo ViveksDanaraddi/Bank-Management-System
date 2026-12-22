@@ -5,7 +5,7 @@ import java.time.Instant;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "bank_transaction", indexes = @Index(name = "history", columnList = "account_id,id"))
+@Table(name = "bank_transaction", indexes = {@Index(name = "history", columnList = "account_id,id"), @Index(name="receipt_lookup", columnList="reference")})
 public class Transaction {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

@@ -1,14 +1,22 @@
-# Bank
+# Bank | Branch operations sandbox
 
-This is the completed local practice copy of Bank-Management-Practice. The original Downloads folder and existing MySQL service are independent.
+A local evaluation tool for training and QA teams. Use fictional data only. No payment rails are connected.
 
-## Run on Windows
+## Run a demonstration
 
-Double-click **Start-Bank.cmd** or open BankManagementPracticeApplication.java in Eclipse and choose Run As → Java Application. Wait for the Started message and visit http://127.0.0.1:8081. Stop the command window with Ctrl+C before starting again. Only run one copy per project folder.
+1. Extract the ZIP on Windows with JDK 17 and MySQL Server 8.0. Set MYSQL_HOME if installed elsewhere. The first source build needs Maven Central access. The presenter kit includes the executable JAR.
+2. Run **Start-Demo.cmd**. When prompted, choose two different temporary passwords for operator and auditor. Use 12–64 characters. Input is hidden. Keep the console open. Initial database setup can take a minute.
+3. The browser opens after startup. If needed, enter `http://127.0.0.1:8081/` on this computer after the Started message. This address works only while the server is running. Check GET /health for availability.
+4. Sign in as operator. Transfer INR 250 from DEMO-1000 to DEMO-1001. Find the receipt reference in Statements and select Reconcile ledger. Sign out and sign in as auditor to review the two entries with read-only access.
+5. Press Ctrl+C to stop. The .showcase database persists. A fresh demo has four fictional profiles, seven entries and INR 245,500 total. The first two balances start at INR 23,500 and INR 51,500. Sample records load only when the showcase customer table is empty.
 
-Requirements are JDK 17 and MySQL Server 8.0. If MySQL is installed elsewhere, set MYSQL_HOME to its install directory. For a fresh source checkout, use Eclipse → File → Import → Existing Maven Projects. The included Maven wrapper downloads dependencies if missing. To rebuild the executable after changing source, run `mvnw.cmd -DskipTests package`.
+## Operating model
 
-The default Windows launcher creates its own MySQL data directory in .bank-demo and uses a random local database port. Records persist there between launches. Keep this directory private and outside source control. Alternatively set BANK_DB_URL, BANK_DB_USER and BANK_DB_PASSWORD to use a **new empty** MySQL schema. Hibernate updates the schema. Do not point it at the original database. BANK_PORT overrides the HTTP port.
+Start-Bank.cmd runs a separate, initially empty .bank-demo database. Both local modes use the installed MySQL binaries with a private data directory. Never commit these directories or credentials. Set BANK_OPERATOR_PASSWORD and BANK_AUDITOR_PASSWORD in a private environment for non-interactive launches. These local accounts are recreated at startup. Override BANK_DB_URL, BANK_DB_USER and BANK_DB_PASSWORD only for a new disposable schema outside showcase mode. Hibernate updates it automatically. Rebuild after edits with `mvnw.cmd -DskipTests package`.
+
+Spring Security checks roles and CSRF tokens. GET /session supplies csrf. POST /login uses form fields username, password and _csrf. Refresh /session after login, retain the cookie and send X-CSRF-TOKEN on writes. POST /logout ends the session. Operators can post and manage records. Auditors can review and export.
+
+Each new deposit, withdrawal or transfer requires a UUID in Idempotency-Key. Retry the same instruction with the same key to receive the original result. Changed details return 409. The MySQL reservation, account changes and ledger entries commit together. Failed instructions roll back the reservation. GET /reconciliation checks balances against signed sums and checks transfer pairs in a consistent snapshot.
 
 ## Workspace
 
@@ -30,8 +38,10 @@ Use Accounts to view statements, and Customers to add profiles or open accounts.
 - GET /account/{id}/transactions gives a statement. GET /transactions and /transactions/{id} return history and single entries. The old /transaction alias also works.
 - Invalid input returns 400, missing records 404 and protected records or duplicate numbers 409. Transactions use decimal arithmetic, row locks and a single Spring transaction per operation.
 
-## Testing
+## Verification
 
-Run `mvnw.cmd test` for the unit tests. With the JAR built, start an isolated test instance in a separate command window using `java -Dbank.test=true -Dserver.port=18191 -jar target/Bank-Management-System-0.0.1-SNAPSHOT.jar` with BANK_DB_URL unset. Run `node check.mjs` with Node 18+ only against this test instance. It writes synthetic data under target/check-db and exercises the API including concurrent deposits and rollback.
+Run `mvnw.cmd test` for unit tests. For HTTP checks, set both test passwords in two shells and leave BANK_DB_URL unset. Launch `java -Dbank.test=true -Dserver.port=18191 -jar target/Bank-Management-System-0.0.1-SNAPSHOT.jar`. In the other shell run `node check.mjs` with Node 20 or later. This writes synthetic data in target/check-db. The checks cover authentication, authorization, duplicate retries, decimal arithmetic, concurrency and rollback.
 
-Local learning project only. There is no user authentication or production access control. Use fictional data and keep the service on loopback.
+## Limits
+
+For supervised training and QA only. Before larger trials add pagination, named identities, rate limits, migrations, approvals, independent audit retention and tested recovery. Require independent security, operational and compliance reviews before any use with real funds or customer records.

@@ -1,9 +1,33 @@
+import {randomUUID} from 'node:crypto';
 // Run only against the separate test instance on port 18191.
 import assert from 'node:assert/strict';
 const base = 'http://127.0.0.1:18191';
-let count=0;
-async function api(path,body,status=200,method=body?'POST':'GET'){
-  const r=await fetch(base+path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+let count=0, cookie='', csrf='';
+async function call(path,opts={}){
+  const r=await fetch(base+path,{redirect:'manual',...opts,headers:{cookie,...opts.headers}});
+  const set=r.headers.get('set-cookie');
+  if(set)cookie=set.split(';')[0];
+  return r;
+}
+async function login(role){
+  cookie='';
+  const password=process.env['BANK_'+role.toUpperCase()+'_PASSWORD'];
+  assert.ok(password,'Provide test passwords in the environment');
+  let info=await (await call('/session')).json();
+  const r=await call('/login',{method:'POST',body:new URLSearchParams({username:role,password,_csrf:info.csrf})});
+  assert.equal(r.status,302);
+  info=await (await call('/session')).json();
+  assert.equal(info.user,role);
+  csrf=info.csrf;
+}
+assert.equal((await call('/account')).status,401);
+await login('auditor');
+assert.equal((await call('/transactions')).status,200);
+assert.equal((await call('/customers',{method:'POST',headers:{'X-CSRF-TOKEN':csrf}})).status,403);
+await login('operator');
+assert.equal((await call('/customers',{method:'POST'})).status,403);
+async function api(path,body,status=200,method=body?'POST':'GET',key=randomUUID()){
+  const r=await call(path,{method,headers:{'X-CSRF-TOKEN':csrf,'Idempotency-Key':key,'Content-Type':'application/json'},body:JSON.stringify(body)});
   const text=await r.text();
   assert.equal(r.status,status,method+' '+path+' '+text.slice(0,140));
   count++;
@@ -47,4 +71,20 @@ assert.equal((await api(path(a)+'/transactions')).length,10);
 const d=await api('/account',open('C'));
 await api(path(d.id),undefined,200,'DELETE');
 await api(path(d.id),undefined,404);
+const key=randomUUID();
+const retry=()=>api(path(a)+'/transfer',{toAccountId:b,amount:0.01},400,'POST',key);
+await retry();
+await api(path(b)+'/withdraw',{amount:1});
+const doOnce=()=>api(path(a)+'/transfer',{toAccountId:b,amount:0.01},200,'POST',key);
+const results=await Promise.all([doOnce(),doOnce(),doOnce()]);
+assert.equal(new Set(results.map(rows=>rows[0].reference)).size,1);
+assert.equal(await balance(a),0.69);
+assert.deepEqual(results[0],results[1]);
+assert.deepEqual(results[0],results[2]);
+await api(path(a)+'/deposit',{amount:2},409,'POST',key);
+await api(path(a)+'/deposit',{amount:2},400,'POST','bad');
+const report=await api('/reconciliation');
+assert.equal(report.balanceErrors+report.pairErrors,0);
+assert.equal((await call('/logout',{method:'POST',headers:{'X-CSRF-TOKEN':csrf}})).status,302);
+assert.equal((await call('/customers')).status,401);
 console.log('PASS',count,'HTTP checks including decimal precision, concurrency and rollback');

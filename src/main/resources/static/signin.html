@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bank | Staff sign in</title><link rel="stylesheet" href="/style.css?v=6"><script src="/signin.js" defer></script></head>
+<body class="login"><section class="entrance">
+<div class="lobby"><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="#77e5bd"><path d="M2 10 18 2l16 8v4H2zM5 17h5v11H5zm10.5 0h5v11h-5zM26 17h5v11h-5zM2 31h32v3H2z"/></svg>Bank</div>
+<h1>Branch operations</h1><p>Record transfers, review statements and reconcile account balances.</p>
+<span>TRAINING ENVIRONMENT &nbsp; / &nbsp; INR</span></div>
+<form method="post" action="/login"><h2>Staff sign in</h2>
+<p>Use the password set when Bank started.</p>
+<label>Access level<select name="username"><option value="operator">Operator</option><option value="auditor">Auditor (read only)</option></select></label>
+<label>Password<input autocomplete="current-password" type="password" required name="password" maxlength="64"></label>
+<input type="hidden" name="_csrf"><div role="alert" id="error"></div><button class="primary" disabled>Sign in</button>
+<small>Use fictional data only. No real funds move.</small></form>
+</section></body></html>

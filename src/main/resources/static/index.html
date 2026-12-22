@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bank</title><link rel="stylesheet" href="/style.css?v=5"><script defer src="/app.js?v=5"></script></head>
+<title>Bank</title><link rel="stylesheet" href="/style.css?v=6"><script defer src="/app.js?v=6"></script></head>
 <body>
 <aside><div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="currentColor"><path d="M2 10 18 2l16 8v4H2zM5 17h5v11H5zm10.5 0h5v11h-5zM26 17h5v11h-5zM2 31h32v3H2z"/></svg>Bank</div>
 <div class="micro">Workspace</div><nav id="nav"></nav>
 <button id="theme" data-do="theme">Dark mode</button><div class="foot"><div class="avatar">IN</div><div>Local branch<small>INR · India</small></div></div></aside>
-<main><button id="return" hidden class="link" data-do="return">← Back</button><header><div><h1>Overview</h1><small id="date"></small></div><div class="row"><button id="sync" data-do="refresh">Connecting…</button><button class="primary" id="new" data-do="customer">+ New customer</button></div></header>
+<main><div id="staff"><span id="role"></span><button data-do="check">Reconcile ledger</button><button data-do="logout">Sign out</button></div><button id="return" hidden class="link" data-do="return">← Back</button><header><div><h1>Overview</h1><small id="date"></small></div><div class="row"><button id="sync" data-do="refresh">Connecting…</button><button class="primary" id="new" data-do="customer">+ New customer</button></div></header>
 <div id="notice" role="status"></div>
 <section id="summary"></section>
 <section id="trends" class="panel" hidden></section><section id="records" class="panel"><div class="tools"><h2 id="label"></h2><input id="search" type="search" placeholder="Search" aria-label="Search records"><button data-do="csv" id="export">Export CSV</button></div>
