@@ -44,8 +44,11 @@ jobs:
           node-version: '22'
       - name: Set temporary staff passwords
         run: |
-          echo "BANK_OPERATOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
-          echo "BANK_AUDITOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+          for role in OPERATOR AUDITOR; do
+            secret=$(openssl rand -hex 20)
+            echo "::add-mask::$secret"
+            echo "BANK_${role}_PASSWORD=$secret" >> "$GITHUB_ENV"
+          done
       - name: Build app and prepare recorder
         timeout-minutes: 3
         run: |
@@ -67,10 +70,19 @@ jobs:
         run: |
           ffmpeg -hide_banner -loglevel error -i capture.mp4 -an -vf "fps=25,pad=1440:810:0:0:color=0x0c2032,tpad=stop_mode=clone:stop_duration=3,ass=captions.ass" -t 120 -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart Bank-Demo.mp4
           ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration -of default=noprint_wrappers=1 Bank-Demo.mp4
-          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 Bank-Demo.mp4)" = 3000
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,nb_frames,duration,width,height -of json Bank-Demo.mp4 > verification.json
+          node - <<'NODE'
+          const s = require('./verification.json').streams[0];
+          const assert = require('node:assert/strict');
+          assert.equal(Number(s.nb_frames), 3000);
+          assert.equal(Number(s.duration), 120);
+          assert.equal(s.codec_name, 'h264');
+          assert.deepEqual([s.width, s.height], [1440, 810]);
+          NODE
           ffmpeg -v error -xerror -i Bank-Demo.mp4 -f null -
-          ffmpeg -v error -i Bank-Demo.mp4 -vf "select='eq(n,200)+eq(n,640)+eq(n,850)+eq(n,1050)+eq(n,1625)+eq(n,1975)+eq(n,2150)+eq(n,2650)',scale=720:405,tile=2x4" -frames:v 1 Preview.jpg
+          ffmpeg -v error -i Bank-Demo.mp4 -vf "select='eq(n,200)+eq(n,640)+eq(n,850)+eq(n,1050)+eq(n,1625)+eq(n,1975)+eq(n,2150)+eq(n,2650)',scale=720:405,tile=2x4" -frames:v 1 -update 1 Preview.jpg
       - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('Bank-Demo.mp4') != ''
         with:
           name: Bank-Demo
           path: |
