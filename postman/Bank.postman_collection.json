@@ -1,0 +1,680 @@
+{
+  "info": {
+    "name": "Bank | Transactions and rollback",
+    "description": "Run in order with a fresh cookie jar against an isolated local demo. Set operatorPassword in your local environment. Each run adds a fictional customer, two accounts and four ledger entries. Keys, IDs and CSRF tokens live only for this run.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8081"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!/^http:\\/\\/(127[.]0[.]0[.]1|localhost):[0-9]+$/.test(pm.variables.get('baseUrl'))) throw new Error('Choose a local Bank instance');",
+          "if (!pm.variables.get('operatorPassword')) throw new Error('Set operatorPassword in your local environment');"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01  Begin a session",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/session"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.variables.set('csrf', data.csrf);",
+              "pm.variables.set('run', pm.variables.replaceIn('{{$guid}}').slice(0, 12));",
+              "pm.variables.set('retryKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02  Sign in as operator",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{baseUrl}}/login",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "operator"
+            },
+            {
+              "key": "password",
+              "value": "{{operatorPassword}}"
+            },
+            {
+              "key": "_csrf",
+              "value": "{{csrf}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Redirect or followed redirect',() => pm.expect([200,302]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03  Refresh CSRF token after login",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/session"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Operator authenticated', () => { pm.expect(data.user).to.eql('operator'); });",
+              "pm.variables.set('csrf', data.csrf);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04  Create a fictional customer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/customers",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Sample User\",\"email\":\"bank-{{run}}@example.com\",\"phone\":\"0000000000\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.variables.set('owner', data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05  Open account A",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"customerId\":{{owner}},\"accountNumber\":\"TEST-{{run}}-A\",\"accountType\":\"Savings\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Zero opening balance', () => { pm.expect(data.balance).to.eql(0); });",
+              "pm.variables.set('A', data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06  Open account B",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"customerId\":{{owner}},\"accountNumber\":\"TEST-{{run}}-B\",\"accountType\":\"Savings\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Zero opening balance', () => { pm.expect(data.balance).to.eql(0); });",
+              "pm.variables.set('B', data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07  Deposit INR 1,000 into A",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account/{{A}}/deposit",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":1000}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('A has INR 1,000', () => { pm.expect(data.balanceAfter).to.eql(1000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08  Transfer INR 250 from A to B",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{retryKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account/{{A}}/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"toAccountId\":{{B}},\"amount\":250}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Debit and credit share a receipt', () => { pm.expect(data[0].reference).to.eql(data[1].reference); });",
+              "pm.test('INR 750 in A', () => { pm.expect(data[0].balanceAfter).to.eql(750); });",
+              "pm.test('INR 250 in B', () => { pm.expect(data[1].balanceAfter).to.eql(250); });",
+              "pm.variables.set('receipt', data[0].reference);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09  Replay the transfer with its original key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{retryKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account/{{A}}/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"toAccountId\":{{B}},\"amount\":250}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Same receipt', () => { pm.expect(data[0].reference).to.eql(pm.variables.get('receipt')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10  Reject altered transfer with that key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{retryKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account/{{A}}/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"toAccountId\":{{B}},\"amount\":251}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
+              "const data = pm.response.json();",
+              "pm.test('Conflict', () => { pm.expect(data.status).to.eql(409); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11  Withdraw INR 50 from B",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account/{{B}}/withdraw",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":50}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('INR 200 in B', () => { pm.expect(data.balanceAfter).to.eql(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12  Reject INR 900 withdrawal from A",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account/{{A}}/withdraw",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"amount\":900}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const data = pm.response.json();",
+              "pm.test('Insufficient funds', () => { pm.expect(data.message).to.include('Insufficient funds'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13  Reject a fractional recipient ID",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/account/{{A}}/transfer",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"toAccountId\":{{B}}.9,\"amount\":1}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
+              "const data = pm.response.json();",
+              "pm.test('Invalid request', () => { pm.expect(data.status).to.eql(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14  Verify balance for A",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/account/{{A}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Balance unchanged', () => { pm.expect(data.balance).to.eql(750); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15  Verify statement for A",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/account/{{A}}/transactions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('No extra entries', () => { pm.expect(data.map(x => x.transactionType)).to.eql([\"TRANSFER_OUT\",\"DEPOSIT\"]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16  Verify balance for B",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/account/{{B}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('Balance unchanged', () => { pm.expect(data.balance).to.eql(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17  Verify statement for B",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/account/{{B}}/transactions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('No extra entries', () => { pm.expect(data.map(x => x.transactionType)).to.eql([\"WITHDRAW\",\"TRANSFER_IN\"]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18  Reconcile ledger",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/reconciliation"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test('No balance errors', () => { pm.expect(data.balanceErrors).to.eql(0); });",
+              "pm.test('No unmatched transfers', () => { pm.expect(data.pairErrors).to.eql(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19  Sign out",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrf}}"
+          }
+        ],
+        "url": "{{baseUrl}}/logout"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Redirect or followed redirect',() => pm.expect([200,302]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20  Verify sign-out",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/account"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

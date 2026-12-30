@@ -48,10 +48,30 @@ jobs:
           echo "BANK_AUDITOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
       - name: Run JUnit and MySQL tests
         run: mvn -B -ntp -Dtest='*Test,*Tests,PostingMySqlIT' package
-      - name: Run HTTP and concurrency checks
+      - name: Install collection runner
+        run: npm install --no-save --ignore-scripts --no-audit --no-fund newman@6.2.1
+      - name: Run HTTP checks and the Postman collection
         run: |
           java -Dserver.port=18191 -jar target/Bank-Management-System-0.0.1-SNAPSHOT.jar > "$RUNNER_TEMP/bank.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-connrefused http://127.0.0.1:18191/health
           node check.mjs
+          node - <<'NODE'
+          const newman = require('newman');
+          newman.run({
+            collection: require('./postman/Bank.postman_collection.json'),
+            envVar: [
+              { key: 'baseUrl', value: 'http://127.0.0.1:18191' },
+              { key: 'operatorPassword', value: process.env.BANK_OPERATOR_PASSWORD }
+            ],
+            reporters: 'cli',
+            timeout: 60000
+          }, (err, result) => {
+            if (err) throw err;
+            const {stats, failures} = result.run;
+            if (failures.length || stats.requests.total !== 20 || stats.assertions.total !== 38) {
+              process.exitCode = 1;
+            }
+          });
+          NODE
