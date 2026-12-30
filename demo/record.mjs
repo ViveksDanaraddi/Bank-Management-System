@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { chromium } from 'playwright';
 
 const baseURL = 'http://127.0.0.1:18192';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.BANK_CHROME });
 const seed = await browser.newContext({baseURL});
 const api = seed.request;
 const guest = await (await api.get('/session')).json();
@@ -33,10 +35,30 @@ const path = '/account/'+a.id;
 await create(path+'/deposit',{amount:1000});
 const size = {width:1440,height:710};
 const ctx = await browser.newContext({baseURL,storageState:await seed.storageState(), viewport:size,
-  locale:'en-IN',timezoneId:'Asia/Kolkata', recordVideo:{dir:'capture',size}});
+  locale:'en-IN',timezoneId:'Asia/Kolkata'});
 const page = await ctx.newPage();
-const video = page.video();
 const start = Date.now();
+// Timestamp real page captures on a 10 fps timeline. Hold the last frame if
+// rendering a frame takes longer than 100 ms on the CI worker.
+const encoder = spawn('ffmpeg',['-loglevel','error','-f','image2pipe','-framerate','10','-i','pipe:0',
+    '-an','-c:v','libx264','-preset','ultrafast','-crf','12','-pix_fmt','yuv420p','capture.mp4'],
+    {stdio:['pipe','ignore','inherit']});
+const finish = once(encoder,'close');
+async function record() {
+  let k=0;
+  while (k<1200) {
+    const frame=await page.screenshot({type:'jpeg',quality:96,timeout:5000});
+    const elapsed=Math.floor((Date.now()-start)/100);
+    do {
+      if(!encoder.stdin.write(frame))await once(encoder.stdin,'drain');
+      k++;
+    } while(k<=elapsed&&k<1200);
+    await page.waitForTimeout(Math.max(0,k*100+start-Date.now()));
+  }
+  encoder.stdin.end();
+  const [code]=await finish;
+  assert.equal(code,0);
+}
 const at = sec => page.waitForTimeout(Math.max(0,start + sec*1000 - Date.now()));
 const action = name => '[data-do="'+name+'"]';
 async function click(selector) {
@@ -48,6 +70,7 @@ async function click(selector) {
 const submit = '#buttons button[type=submit]';
 const close = '#buttons [data-do=cancel]';
 await page.goto('/');
+const video=record();
 await page.waitForSelector('#sync.good');
 await at(5); await click(action('Accounts'));
 await at(12); await click(action('Overview'));
@@ -128,8 +151,8 @@ assert.deepEqual([report.entries,report.balanceErrors,report.pairErrors],[3,0,0]
 console.log('Reconciliation',report);
 await at(112);await click(close);await click(action('Accounts'));
 await at(121);
+await video;
 await ctx.close();
-await video.saveAs('capture.webm');
 await browser.close();
 
 const cues = [
