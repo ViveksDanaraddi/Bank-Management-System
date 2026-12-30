@@ -37,8 +37,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.variables.set('csrf', data.csrf);",
+              "const bankResponse = pm.response.json();",
+              "pm.variables.set('csrf', bankResponse.csrf);",
               "pm.variables.set('run', pm.variables.replaceIn('{{$guid}}').slice(0, 12));",
               "pm.variables.set('retryKey', pm.variables.replaceIn('{{$guid}}'));"
             ]
@@ -96,9 +96,9 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('Operator authenticated', () => { pm.expect(data.user).to.eql('operator'); });",
-              "pm.variables.set('csrf', data.csrf);"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Operator authenticated', () => { pm.expect(bankResponse.user).to.eql('operator'); });",
+              "pm.variables.set('csrf', bankResponse.csrf);"
             ]
           }
         }
@@ -136,8 +136,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.variables.set('owner', data.id);"
+              "const bankResponse = pm.response.json();",
+              "pm.variables.set('owner', bankResponse.id);"
             ]
           }
         }
@@ -175,9 +175,9 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('Zero opening balance', () => { pm.expect(data.balance).to.eql(0); });",
-              "pm.variables.set('A', data.id);"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Zero opening balance', () => { pm.expect(bankResponse.balance).to.eql(0); });",
+              "pm.variables.set('A', bankResponse.id);"
             ]
           }
         }
@@ -215,9 +215,9 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('Zero opening balance', () => { pm.expect(data.balance).to.eql(0); });",
-              "pm.variables.set('B', data.id);"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Zero opening balance', () => { pm.expect(bankResponse.balance).to.eql(0); });",
+              "pm.variables.set('B', bankResponse.id);"
             ]
           }
         }
@@ -259,8 +259,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('A has INR 1,000', () => { pm.expect(data.balanceAfter).to.eql(1000); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('A has INR 1,000', () => { pm.expect(bankResponse.balanceAfter).to.eql(1000); });"
             ]
           }
         }
@@ -302,11 +302,11 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('Debit and credit share a receipt', () => { pm.expect(data[0].reference).to.eql(data[1].reference); });",
-              "pm.test('INR 750 in A', () => { pm.expect(data[0].balanceAfter).to.eql(750); });",
-              "pm.test('INR 250 in B', () => { pm.expect(data[1].balanceAfter).to.eql(250); });",
-              "pm.variables.set('receipt', data[0].reference);"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Debit and credit share a receipt', () => { pm.expect(bankResponse[0].reference).to.eql(bankResponse[1].reference); });",
+              "pm.test('INR 750 in A', () => { pm.expect(bankResponse[0].balanceAfter).to.eql(750); });",
+              "pm.test('INR 250 in B', () => { pm.expect(bankResponse[1].balanceAfter).to.eql(250); });",
+              "pm.variables.set('receipt', bankResponse[0].reference);"
             ]
           }
         }
@@ -348,8 +348,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('Same receipt', () => { pm.expect(data[0].reference).to.eql(pm.variables.get('receipt')); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Same receipt', () => { pm.expect(bankResponse[0].reference).to.eql(pm.variables.get('receipt')); });"
             ]
           }
         }
@@ -391,8 +391,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 409', () => pm.response.to.have.status(409));",
-              "const data = pm.response.json();",
-              "pm.test('Conflict', () => { pm.expect(data.status).to.eql(409); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Conflict', () => { pm.expect(bankResponse.status).to.eql(409); });"
             ]
           }
         }
@@ -434,8 +434,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('INR 200 in B', () => { pm.expect(data.balanceAfter).to.eql(200); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('INR 200 in B', () => { pm.expect(bankResponse.balanceAfter).to.eql(200); });"
             ]
           }
         }
@@ -477,8 +477,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
-              "const data = pm.response.json();",
-              "pm.test('Insufficient funds', () => { pm.expect(data.message).to.include('Insufficient funds'); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Insufficient funds', () => { pm.expect(bankResponse.message).to.include('Insufficient funds'); });"
             ]
           }
         }
@@ -520,8 +520,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 400', () => pm.response.to.have.status(400));",
-              "const data = pm.response.json();",
-              "pm.test('Invalid request', () => { pm.expect(data.status).to.eql(400); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Invalid request', () => { pm.expect(bankResponse.status).to.eql(400); });"
             ]
           }
         }
@@ -541,8 +541,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('Balance unchanged', () => { pm.expect(data.balance).to.eql(750); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Balance unchanged', () => { pm.expect(bankResponse.balance).to.eql(750); });"
             ]
           }
         }
@@ -562,8 +562,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('No extra entries', () => { pm.expect(data.map(x => x.transactionType)).to.eql([\"TRANSFER_OUT\",\"DEPOSIT\"]); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('No extra entries', () => { pm.expect(bankResponse.map(x => x.transactionType)).to.eql([\"TRANSFER_OUT\",\"DEPOSIT\"]); });"
             ]
           }
         }
@@ -583,8 +583,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('Balance unchanged', () => { pm.expect(data.balance).to.eql(200); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('Balance unchanged', () => { pm.expect(bankResponse.balance).to.eql(200); });"
             ]
           }
         }
@@ -604,8 +604,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('No extra entries', () => { pm.expect(data.map(x => x.transactionType)).to.eql([\"WITHDRAW\",\"TRANSFER_IN\"]); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('No extra entries', () => { pm.expect(bankResponse.map(x => x.transactionType)).to.eql([\"WITHDRAW\",\"TRANSFER_IN\"]); });"
             ]
           }
         }
@@ -625,9 +625,9 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
-              "const data = pm.response.json();",
-              "pm.test('No balance errors', () => { pm.expect(data.balanceErrors).to.eql(0); });",
-              "pm.test('No unmatched transfers', () => { pm.expect(data.pairErrors).to.eql(0); });"
+              "const bankResponse = pm.response.json();",
+              "pm.test('No balance errors', () => { pm.expect(bankResponse.balanceErrors).to.eql(0); });",
+              "pm.test('No unmatched transfers', () => { pm.expect(bankResponse.pairErrors).to.eql(0); });"
             ]
           }
         }
