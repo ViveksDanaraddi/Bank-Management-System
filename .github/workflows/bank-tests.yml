@@ -1,7 +1,7 @@
 name: Bank transaction tests
 on:
   push:
-    branches: [main, bank-transaction-proof]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
