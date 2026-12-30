@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   record:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     services:
       mysql:
@@ -50,7 +50,7 @@ jobs:
         run: |
           mvn -B -ntp -DskipTests package
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-liberation
+          sudo apt-get install -y -qq ffmpeg fonts-liberation fonts-noto-core
           npm install --no-save --no-audit --no-fund playwright@1.55.0
           npx playwright install chromium --only-shell
       - name: Record live transfer and rejected withdrawal
@@ -76,7 +76,7 @@ jobs:
           if-no-files-found: error
   save:
     needs: record
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
       contents: write
