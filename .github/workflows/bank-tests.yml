@@ -1,0 +1,57 @@
+name: Bank transaction tests
+on:
+  push:
+    branches: [main, bank-transaction-proof]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: bank_test
+          MYSQL_USER: bank_test
+          MYSQL_PASSWORD: local-ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      BANK_DB_URL: jdbc:mysql://127.0.0.1:3306/bank_test
+      BANK_DB_USER: bank_test
+      BANK_DB_PASSWORD: local-ci-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set temporary staff passwords
+        run: |
+          echo "BANK_OPERATOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+          echo "BANK_AUDITOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+      - name: Run JUnit and MySQL tests
+        run: mvn -B -ntp -Dtest='*Test,*Tests,PostingMySqlIT' package
+      - name: Run HTTP and concurrency checks
+        run: |
+          java -Dserver.port=18191 -jar target/Bank-Management-System-0.0.1-SNAPSHOT.jar > "$RUNNER_TEMP/bank.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-connrefused http://127.0.0.1:18191/health
+          node check.mjs
