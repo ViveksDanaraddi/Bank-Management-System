@@ -53,6 +53,9 @@ for(const n of [0,-1,1.234,null])await move('deposit',n,400);
 await move('withdraw',1,400);
 await transfer(a,0.1,400);await transfer(99999999,0.1,404);
 await transfer(b,1,400);
+// Reject a fractional destination before it can select the account with the integer part.
+await transfer(b + 0.9,0.01,400);
+assert.equal((await api(path(b)+'/transactions')).length,0);
 assert.equal(await balance(a),0.3);assert.equal(await balance(b),0);
 const [debit,credit]=await transfer(b,0.1);
 assert.equal(debit.reference,credit.reference);
