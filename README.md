@@ -2,9 +2,11 @@
 
 A branch operations simulator built with Java 17, Spring Boot, Spring Security and MySQL. An operator can open accounts, post deposits and withdrawals, and transfer money between two accounts. An auditor can review statements, export records and reconcile balances. All amounts are in INR. The application uses fictional data and has no connection to payment networks.
 
-[Postman collection](postman/Bank.postman_collection.json) · [Debugging a fractional recipient ID](docs/fractional-id.md) · [Interview walkthrough](docs/walkthrough.md) · [Test runs](https://github.com/ViveksDanaraddi/Bank-Management-System/actions/workflows/bank-tests.yml)
+[Two-minute demo](docs/Bank-Demo.mp4) · [Postman collection](postman/Bank.postman_collection.json) · [Debugging a fractional recipient ID](docs/fractional-id.md) · [Interview walkthrough](docs/walkthrough.md) · [Test runs](https://github.com/ViveksDanaraddi/Bank-Management-System/actions/workflows/bank-tests.yml)
 
 ## Follow one transaction
+
+[Preview eight frames](docs/Preview.jpg) or download the [captioned MP4](docs/Bank-Demo.mp4?raw=1). It shows a live browser session against a disposable MySQL instance. At 00:29 the transfer posts, at 01:16 the server refuses the withdrawal and at 01:41 the ledger is reconciled. The API overlay displays the response returned by Spring. [Recording script](https://github.com/ViveksDanaraddi/Bank-Management-System/blob/e2ecfa474711689d5a34e9d444e2f3a3a43b257a/demo/record.mjs) · [Recording run](https://github.com/ViveksDanaraddi/Bank-Management-System/actions/runs/52723388191)
 
 Asha starts with INR 1,000 and Dev with INR 0. A transfer of INR 250 creates two entries with the same reference. Asha then tries to withdraw INR 900.
 

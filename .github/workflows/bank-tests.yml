@@ -44,8 +44,11 @@ jobs:
           node-version: '22'
       - name: Set temporary staff passwords
         run: |
-          echo "BANK_OPERATOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
-          echo "BANK_AUDITOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+          for role in OPERATOR AUDITOR; do
+            secret=$(openssl rand -hex 20)
+            echo "::add-mask::$secret"
+            echo "BANK_${role}_PASSWORD=$secret" >> "$GITHUB_ENV"
+          done
       - name: Run JUnit and MySQL tests
         run: mvn -B -ntp -Dtest='*Test,*Tests,PostingMySqlIT' package
       - name: Install collection runner
