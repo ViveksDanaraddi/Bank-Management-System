@@ -1,0 +1,95 @@
+name: Record the two-minute Bank walkthrough
+on:
+  push:
+    branches: [bank-demo-recording]
+    paths:
+      - demo/record.mjs
+      - .github/workflows/record.yml
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+          MYSQL_DATABASE: bank_test
+          MYSQL_USER: bank_test
+          MYSQL_PASSWORD: local-ci-only
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      BANK_DB_URL: jdbc:mysql://127.0.0.1:3306/bank_test
+      BANK_DB_USER: bank_test
+      BANK_DB_PASSWORD: local-ci-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Set temporary staff passwords
+        run: |
+          echo "BANK_OPERATOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+          echo "BANK_AUDITOR_PASSWORD=$(openssl rand -hex 20)" >> "$GITHUB_ENV"
+      - name: Build app and prepare recorder
+        run: |
+          mvn -B -ntp -DskipTests package
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-liberation
+          npm install --no-save --no-audit --no-fund playwright@1.55.0
+          npx playwright install chromium --only-shell
+      - name: Record live transfer and rejected withdrawal
+        run: |
+          java -Dserver.port=18192 -jar target/Bank-Management-System-0.0.1-SNAPSHOT.jar > "$RUNNER_TEMP/bank.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 30 --retry-delay 2 --retry-connrefused http://127.0.0.1:18192/health
+          node demo/record.mjs
+      - name: Encode and verify 120 seconds of H.264 video
+        run: |
+          ffmpeg -hide_banner -loglevel error -i capture.webm -an -vf "fps=25,pad=1440:810:0:0:color=0x0c2032,tpad=stop_mode=clone:stop_duration=3,ass=captions.ass" -t 120 -c:v libx264 -preset veryfast -crf 16 -pix_fmt yuv420p -movflags +faststart Bank-Demo.mp4
+          ffprobe -v error -show_entries stream=codec_name,width,height,nb_frames,duration -of default=noprint_wrappers=1 Bank-Demo.mp4
+          test "$(ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 Bank-Demo.mp4)" = 3000
+          ffmpeg -v error -xerror -i Bank-Demo.mp4 -f null -
+          ffmpeg -v error -i Bank-Demo.mp4 -vf "select='eq(n,200)+eq(n,640)+eq(n,850)+eq(n,1050)+eq(n,1625)+eq(n,1975)+eq(n,2150)+eq(n,2650)',scale=720:405,tile=2x4" -frames:v 1 Preview.jpg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bank-Demo
+          path: |
+            Bank-Demo.mp4
+            Preview.jpg
+          if-no-files-found: error
+  save:
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Bank-Demo
+          path: docs
+      - name: Keep the verified video in the same private repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- docs/Bank-Demo.mp4 docs/Preview.jpg
+          git commit -m "demo: save the recorded transfer, rejected withdrawal and reconciliation"
+          git push origin HEAD:refs/heads/bank-demo-recording
